@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight, Bath, BriefcaseBusiness, Building2, Check, ChevronDown,
   ChevronLeft, ChevronRight, Flame, Hammer, Menu, Phone, ShieldCheck,
@@ -31,7 +31,86 @@ const quizSteps = [
   { title: 'Welches Budget planen Sie?', options: ['Bis 15.000 €', '15.000–25.000 €', '25.000–40.000 €', 'Noch offen'] },
 ]
 
+type Lang = 'uk' | 'ru' | 'de'
+type Localized = { uk: string; ru: string }
+
+const translations: Record<string, Localized> = {
+  'Zum Inhalt springen': { uk: 'Перейти до вмісту', ru: 'Перейти к содержанию' },
+  'Sanierung & Haustechnik': { uk: 'Ремонт та інженерні системи', ru: 'Ремонт и инженерные системы' },
+  'Startseite': { uk: 'Головна', ru: 'Главная' }, 'Leistungen': { uk: 'Послуги', ru: 'Услуги' },
+  'Über uns': { uk: 'Про нас', ru: 'О нас' }, 'Karriere': { uk: 'Вакансії', ru: 'Вакансии' }, 'Kontakt': { uk: 'Контакти', ru: 'Контакты' },
+  'Direkt anrufen': { uk: 'Зателефонувати', ru: 'Позвонить' }, 'Kontaktdaten folgen': { uk: 'Контакти буде додано', ru: 'Контакты будут добавлены' },
+  'Persönlich. Verlässlich. Regional.': { uk: 'Особисто. Надійно. Поруч.', ru: 'Лично. Надёжно. Рядом.' },
+  'SANIERUNG & HAUSTECHNIK IN NRW': { uk: 'РЕМОНТ ТА ІНЖЕНЕРНІ СИСТЕМИ В УКРАЇНІ', ru: 'РЕМОНТ И ИНЖЕНЕРНЫЕ СИСТЕМЫ В УКРАИНЕ' },
+  'Räume, die sich': { uk: 'Простір, у якому', ru: 'Пространство, в котором' }, 'richtig anfühlen.': { uk: 'справді добре.', ru: 'по-настоящему хорошо.' },
+  'Bad, Wohnen und Wärme aus einer Hand — persönlich geplant und präzise umgesetzt.': { uk: 'Ванні кімнати, житлові простори та опалення з одних рук — індивідуальне планування й точна реалізація.', ru: 'Ванные комнаты, жилые пространства и отопление из одних рук — индивидуальное планирование и точная реализация.' },
+  'Projekt starten': { uk: 'Розпочати проєкт', ru: 'Начать проект' }, 'Leistungen entdecken': { uk: 'Переглянути послуги', ru: 'Посмотреть услуги' },
+  'Meisterlich koordiniert': { uk: 'Професійна координація', ru: 'Профессиональная координация' }, 'Ein Ansprechpartner. Klare Abläufe.': { uk: 'Один контакт. Зрозумілі етапи.', ru: 'Один контакт. Понятные этапы.' },
+  'SCROLLEN': { uk: 'ГОРТАТИ', ru: 'ЛИСТАТЬ' }, 'IN 2 MINUTEN ZUR ERSTEN EINSCHÄTZUNG': { uk: 'ПЕРША ОЦІНКА ЗА 2 ХВИЛИНИ', ru: 'ПЕРВАЯ ОЦЕНКА ЗА 2 МИНУТЫ' },
+  'Was dürfen wir für Sie verändern?': { uk: 'Що ви хочете змінити?', ru: 'Что вы хотите изменить?' },
+  'BAD': { uk: 'ВАННА', ru: 'ВАННАЯ' }, 'RAUM': { uk: 'ПРОСТІР', ru: 'ПРОСТРАНСТВО' }, 'ENERGIE': { uk: 'ЕНЕРГІЯ', ru: 'ЭНЕРГИЯ' }, 'SERVICE': { uk: 'СЕРВІС', ru: 'СЕРВИС' },
+  'Badsanierung': { uk: 'Ремонт ванної', ru: 'Ремонт ванной' }, 'Komplettsanierung': { uk: 'Комплексний ремонт', ru: 'Комплексный ремонт' },
+  'Wärmepumpen': { uk: 'Теплові насоси', ru: 'Тепловые насосы' }, 'Heizung & Kundendienst': { uk: 'Опалення та сервіс', ru: 'Отопление и сервис' },
+  'UNSERE LEISTUNGEN': { uk: 'НАШІ ПОСЛУГИ', ru: 'НАШИ УСЛУГИ' }, 'Alles für ein Zuhause,': { uk: 'Усе для дому,', ru: 'Всё для дома,' }, 'das zu Ihnen passt.': { uk: 'створеного для вас.', ru: 'созданного для вас.' },
+  'Wir verbinden Gestaltung, Handwerk und Haustechnik zu Lösungen, die langfristig funktionieren — ohne unnötige Umwege.': { uk: 'Ми поєднуємо дизайн, майстерність та інженерію у рішеннях, що працюють роками — без зайвих кроків.', ru: 'Мы объединяем дизайн, мастерство и инженерию в решениях, которые работают годами — без лишних шагов.' },
+  'Von der gezielten Teilsanierung bis zum kompletten neuen Bad — durchdacht, koordiniert und sauber umgesetzt.': { uk: 'Від часткового оновлення до повністю нової ванної — продумано, організовано й акуратно.', ru: 'От частичного обновления до полностью новой ванной — продуманно, организованно и аккуратно.' },
+  'Wohnungen und Häuser aus einer Hand modernisieren. Mit klarer Planung, festen Abläufen und einem Ansprechpartner.': { uk: 'Комплексно оновлюємо квартири й будинки із чітким планом та одним відповідальним менеджером.', ru: 'Комплексно обновляем квартиры и дома с чётким планом и одним ответственным менеджером.' },
+  'Technisch fundierte Beratung, Planung und Installation — passend zu Gebäude, Heizflächen und Nutzung.': { uk: 'Технічно обґрунтовані консультація, проєктування та монтаж відповідно до вашого будинку.', ru: 'Технически обоснованные консультация, проектирование и монтаж под ваш дом.' },
+  'Modernisierung, Wartung, Diagnose und Reparatur für zuverlässige Wärme im Alltag.': { uk: 'Модернізація, обслуговування, діагностика й ремонт для надійного тепла щодня.', ru: 'Модернизация, обслуживание, диагностика и ремонт для надёжного тепла каждый день.' },
+  'Mehr erfahren': { uk: 'Дізнатися більше', ru: 'Узнать больше' }, 'EIN NEUER RAUM': { uk: 'НОВИЙ ПРОСТІР', ru: 'НОВОЕ ПРОСТРАНСТВО' },
+  'Der Unterschied': { uk: 'Різницю', ru: 'Разницу' }, 'wird spürbar.': { uk: 'можна відчути.', ru: 'можно почувствовать.' },
+  'Individuelle Planung vor Ort': { uk: 'Індивідуальне планування на об’єкті', ru: 'Индивидуальное планирование на объекте' }, 'Koordination aller Gewerke': { uk: 'Координація всіх спеціалістів', ru: 'Координация всех специалистов' }, 'Transparente Schritte und Kosten': { uk: 'Прозорі етапи та вартість', ru: 'Прозрачные этапы и стоимость' },
+  'Mein Projekt besprechen': { uk: 'Обговорити мій проєкт', ru: 'Обсудить мой проект' }, 'VORHER': { uk: 'ДО', ru: 'ДО' }, 'NACHHER': { uk: 'ПІСЛЯ', ru: 'ПОСЛЕ' },
+  'SO ARBEITEN WIR': { uk: 'ЯК МИ ПРАЦЮЄМО', ru: 'КАК МЫ РАБОТАЕМ' }, 'Klarer Prozess.': { uk: 'Зрозумілий процес.', ru: 'Понятный процесс.' }, 'Gutes Ergebnis.': { uk: 'Якісний результат.', ru: 'Качественный результат.' },
+  'Kennenlernen': { uk: 'Знайомство', ru: 'Знакомство' }, 'Vor-Ort-Termin': { uk: 'Огляд об’єкта', ru: 'Осмотр объекта' }, 'Planung & Angebot': { uk: 'План і кошторис', ru: 'План и смета' }, 'Umsetzung': { uk: 'Реалізація', ru: 'Реализация' },
+  'Technik, die zum': { uk: 'Техніка, що пасує', ru: 'Техника, которая подходит' }, 'Gebäude passt.': { uk: 'саме вашому будинку.', ru: 'именно вашему дому.' },
+  'Bestand prüfen': { uk: 'Перевірити об’єкт', ru: 'Проверить объект' }, 'System planen': { uk: 'Спроєктувати систему', ru: 'Спроектировать систему' }, 'Sauber installieren': { uk: 'Якісно змонтувати', ru: 'Качественно смонтировать' }, 'Verständlich einweisen': { uk: 'Зрозуміло пояснити', ru: 'Понятно объяснить' },
+  'Wärmepumpe anfragen': { uk: 'Замовити консультацію', ru: 'Заказать консультацию' }, 'AUSGEWÄHLTE PROJEKTE': { uk: 'ОБРАНІ ПРОЄКТИ', ru: 'ИЗБРАННЫЕ ПРОЕКТЫ' },
+  'Handwerk, das': { uk: 'Робота, яку', ru: 'Работа, которую' }, 'man gerne zeigt.': { uk: 'приємно показувати.', ru: 'приятно показывать.' }, 'Projekt anfragen': { uk: 'Обговорити проєкт', ru: 'Обсудить проект' },
+  'ÜBER UNS': { uk: 'ПРО НАС', ru: 'О НАС' }, 'Verantwortung beginnt': { uk: 'Відповідальність починається', ru: 'Ответственность начинается' }, 'beim ersten Gespräch.': { uk: 'з першої розмови.', ru: 'с первого разговора.' },
+  'Uns kennenlernen': { uk: 'Познайомитися з нами', ru: 'Познакомиться с нами' }, 'KARRIERE': { uk: 'ВАКАНСІЇ', ru: 'ВАКАНСИИ' }, 'AKTUELL GESUCHT': { uk: 'ШУКАЄМО ЗАРАЗ', ru: 'ИЩЕМ СЕЙЧАС' },
+  'Gutes Handwerk': { uk: 'Якісній роботі', ru: 'Качественной работе' }, 'braucht gute Menschen.': { uk: 'потрібні хороші люди.', ru: 'нужны хорошие люди.' }, 'Jetzt bewerben': { uk: 'Відгукнутися', ru: 'Откликнуться' },
+  'IHR PROJEKT': { uk: 'ВАШ ПРОЄКТ', ru: 'ВАШ ПРОЕКТ' }, 'Erzählen Sie uns,': { uk: 'Розкажіть нам,', ru: 'Расскажите нам,' }, 'was Sie vorhaben.': { uk: 'що ви задумали.', ru: 'что вы задумали.' },
+  'Projekt-Check starten': { uk: 'Почати розрахунок', ru: 'Начать расчёт' }, 'Lieber direkt sprechen?': { uk: 'Хочете поговорити особисто?', ru: 'Хотите поговорить лично?' },
+  'Kontaktdaten werden vor Veröffentlichung ergänzt': { uk: 'Контакти буде додано перед публікацією', ru: 'Контакты будут добавлены перед публикацией' },
+  'RECHTLICHES': { uk: 'ЮРИДИЧНА ІНФОРМАЦІЯ', ru: 'ЮРИДИЧЕСКАЯ ИНФОРМАЦИЯ' }, 'REGION': { uk: 'РЕГІОН', ru: 'РЕГИОН' },
+  'Jobangebote': { uk: 'Вакансії', ru: 'Вакансии' }, 'Offene Stelle ansehen': { uk: 'Переглянути вакансію', ru: 'Посмотреть вакансию' },
+  'PROJEKT-CHECK': { uk: 'РОЗРАХУНОК ПРОЄКТУ', ru: 'РАСЧЁТ ПРОЕКТА' }, 'Damit wir Sie passend beraten können': { uk: 'Щоб ми могли надати точну консультацію', ru: 'Чтобы мы могли дать точную консультацию' },
+  'Was möchten Sie modernisieren?': { uk: 'Що ви хочете оновити?', ru: 'Что вы хотите обновить?' }, 'Komplettbad': { uk: 'Ванна під ключ', ru: 'Ванная под ключ' }, 'Teilbad': { uk: 'Частковий ремонт', ru: 'Частичный ремонт' },
+  'Wanne raus, Dusche rein': { uk: 'Заміна ванни на душ', ru: 'Замена ванны на душ' }, 'Barrierefreies Bad': { uk: 'Безбар’єрна ванна', ru: 'Безбарьерная ванная' },
+  'Um welche Immobilie geht es?': { uk: 'Про який об’єкт ідеться?', ru: 'О каком объекте идёт речь?' }, 'Einfamilienhaus': { uk: 'Приватний будинок', ru: 'Частный дом' }, 'Mehrfamilienhaus': { uk: 'Багатоквартирний будинок', ru: 'Многоквартирный дом' }, 'Eigentumswohnung': { uk: 'Власна квартира', ru: 'Собственная квартира' }, 'Mietwohnung': { uk: 'Орендована квартира', ru: 'Арендованная квартира' },
+  'Wann soll es losgehen?': { uk: 'Коли плануєте почати?', ru: 'Когда планируете начать?' }, 'So bald wie möglich': { uk: 'Якомога швидше', ru: 'Как можно скорее' }, 'Später / noch offen': { uk: 'Пізніше / ще не вирішено', ru: 'Позже / ещё не решили' }, 'Noch offen': { uk: 'Ще не вирішено', ru: 'Ещё не решили' },
+  'Welches Budget planen Sie?': { uk: 'Який бюджет ви плануєте?', ru: 'Какой бюджет вы планируете?' }, 'Fast geschafft': { uk: 'Майже готово', ru: 'Почти готово' }, 'Wohin dürfen wir uns melden?': { uk: 'Як із вами зв’язатися?', ru: 'Как с вами связаться?' },
+  'Name': { uk: 'Ім’я', ru: 'Имя' }, 'Telefon': { uk: 'Телефон', ru: 'Телефон' }, 'E-Mail': { uk: 'Електронна пошта', ru: 'Электронная почта' }, 'Postleitzahl': { uk: 'Поштовий індекс', ru: 'Почтовый индекс' },
+  'Fotos der Ausgangssituation hinzufügen': { uk: 'Додати фото об’єкта', ru: 'Добавить фото объекта' }, 'Zurück': { uk: 'Назад', ru: 'Назад' }, 'Kontaktdaten': { uk: 'Контакти', ru: 'Контакты' },
+  'Anfrage vorbereiten': { uk: 'Підготувати заявку', ru: 'Подготовить заявку' }, 'VIELEN DANK': { uk: 'ДЯКУЄМО', ru: 'СПАСИБО' }, 'Ihre Angaben sind vorbereitet.': { uk: 'Ваші дані підготовлено.', ru: 'Ваши данные подготовлены.' }, 'Schließen': { uk: 'Закрити', ru: 'Закрыть' },
+  'Gute Sanierung beginnt nicht mit Fliesen, sondern mit Zuhören. Wir planen Funktion, Atmosphäre und Technik als ein Ganzes.': { uk: 'Якісний ремонт починається не з плитки, а з уміння слухати. Ми плануємо функцію, атмосферу й техніку як єдине ціле.', ru: 'Качественный ремонт начинается не с плитки, а с умения слушать. Мы планируем функцию, атмосферу и технику как единое целое.' },
+  'Sie wissen zu jedem Zeitpunkt, was als Nächstes passiert. Wir halten Wege kurz, Entscheidungen nachvollziehbar und Baustellen organisiert.': { uk: 'Ви завжди знаєте, що буде далі. Ми спрощуємо комунікацію, пояснюємо рішення та підтримуємо порядок на об’єкті.', ru: 'Вы всегда знаете, что будет дальше. Мы упрощаем коммуникацию, объясняем решения и поддерживаем порядок на объекте.' },
+  'Wünsche, Rahmen und Immobilie in einem ersten Gespräch verstehen.': { uk: 'З’ясовуємо побажання, умови та особливості об’єкта.', ru: 'Выясняем пожелания, условия и особенности объекта.' },
+  'Bestand aufnehmen, Möglichkeiten prüfen und ehrlich beraten.': { uk: 'Оцінюємо стан, перевіряємо можливості та чесно консультуємо.', ru: 'Оцениваем состояние, проверяем возможности и честно консультируем.' },
+  'Material, Technik, Ablauf und Kosten nachvollziehbar festlegen.': { uk: 'Узгоджуємо матеріали, техніку, етапи та зрозумілий кошторис.', ru: 'Согласовываем материалы, технику, этапы и понятную смету.' },
+  'Koordiniert ausführen, sauber arbeiten und persönlich übergeben.': { uk: 'Координовано виконуємо роботи, підтримуємо чистоту та особисто здаємо результат.', ru: 'Координированно выполняем работы, поддерживаем чистоту и лично сдаём результат.' },
+  'Keine pauschale Geräteempfehlung: Wir betrachten Wärmebedarf, Heizflächen, Vorlauftemperatur, Aufstellung und Nutzung zusammen.': { uk: 'Жодних шаблонних рекомендацій: ми разом оцінюємо теплові потреби, систему опалення, температуру подачі, місце монтажу та режим використання.', ru: 'Никаких шаблонных рекомендаций: мы вместе оцениваем потребность в тепле, систему отопления, температуру подачи, место монтажа и режим использования.' },
+  'Fördermöglichkeiten werden zum Projektzeitpunkt sachlich geprüft. Keine Förderzusage.': { uk: 'Актуальні програми фінансування перевіряються на момент проєкту. Без необґрунтованих обіцянок.', ru: 'Актуальные программы финансирования проверяются на момент проекта. Без необоснованных обещаний.' },
+  'BADSANIERUNG · NRW': { uk: 'РЕМОНТ ВАННОЇ · УКРАЇНА', ru: 'РЕМОНТ ВАННОЙ · УКРАИНА' }, 'Weniger Fugen. Mehr Ruhe.': { uk: 'Менше швів. Більше спокою.', ru: 'Меньше швов. Больше спокойствия.' },
+  'KOMPLETTSANIERUNG · NRW': { uk: 'КОМПЛЕКСНИЙ РЕМОНТ · УКРАЇНА', ru: 'КОМПЛЕКСНЫЙ РЕМОНТ · УКРАИНА' }, 'Bestand neu gedacht.': { uk: 'Новий погляд на наявний простір.', ru: 'Новый взгляд на существующее пространство.' },
+  'Wir stehen für ehrliche Beratung, sorgfältige Planung und saubere Ausführung. Eigene Fachkräfte und ausgewählte Partner arbeiten als eingespieltes Team.': { uk: 'Ми за чесні консультації, ретельне планування та акуратну реалізацію. Власні фахівці й перевірені партнери працюють як єдина команда.', ru: 'Мы за честные консультации, тщательное планирование и аккуратную реализацию. Собственные специалисты и проверенные партнёры работают как единая команда.' },
+  'Ansprechpartner': { uk: 'відповідальний менеджер', ru: 'ответственный менеджер' }, 'für Ihr Projekt': { uk: 'для вашого проєкту', ru: 'для вашего проекта' }, 'Leistungsbereiche': { uk: 'напрями послуг', ru: 'направления услуг' }, 'aus einer Hand': { uk: 'з одних рук', ru: 'из одних рук' },
+  'Anlagenmechaniker:in SHK': { uk: 'Монтажник інженерних систем', ru: 'Монтажник инженерных систем' },
+  'Für Sanierung, Heizung und Kundendienst in NRW. Kollegiales Team, moderne Arbeitsmittel und klare Abläufe.': { uk: 'Для ремонтних робіт, опалення та сервісу в Україні. Дружня команда, сучасні інструменти й чіткі процеси.', ru: 'Для ремонтных работ, отопления и сервиса в Украине. Дружная команда, современные инструменты и чёткие процессы.' },
+  'Ein paar Angaben genügen. Wir melden uns persönlich und klären gemeinsam die nächsten sinnvollen Schritte.': { uk: 'Достатньо кількох відповідей. Ми зв’яжемося особисто та разом визначимо наступні кроки.', ru: 'Достаточно нескольких ответов. Мы свяжемся лично и вместе определим следующие шаги.' },
+  'Genaues Einsatzgebiet folgt': { uk: 'Точний регіон роботи буде додано', ru: 'Точный регион работы будет добавлен' },
+  'Werde Teil eines Teams, das Qualität sichtbar macht.': { uk: 'Приєднуйтеся до команди, яка робить якість помітною.', ru: 'Присоединяйтесь к команде, которая делает качество заметным.' },
+  'Wie nutzen Sie die Immobilie?': { uk: 'Ким ви є щодо об’єкта?', ru: 'Кем вы являетесь по отношению к объекту?' }, 'Ich bin Eigentümer:in': { uk: 'Я власник / власниця', ru: 'Я собственник / собственница' }, 'Ich bin Vermieter:in': { uk: 'Я орендодавець', ru: 'Я арендодатель' }, 'Ich bin Mieter:in': { uk: 'Я орендар', ru: 'Я арендатор' },
+  'Ich stimme der Verarbeitung meiner Angaben gemäß der Datenschutzerklärung zu.': { uk: 'Я погоджуюся на обробку моїх даних відповідно до політики конфіденційності.', ru: 'Я соглашаюсь на обработку моих данных согласно политике конфиденциальности.' },
+  'Prototyp: Der Versand wird nach Bereitstellung von E-Mail/CRM angebunden.': { uk: 'Прототип: надсилання буде підключено після надання електронної пошти або CRM.', ru: 'Прототип: отправка будет подключена после предоставления электронной почты или CRM.' },
+  'Im Live-Betrieb wird die Anfrage sicher an das Unternehmen gesendet.': { uk: 'У робочій версії заявка буде безпечно надіслана компанії.', ru: 'В рабочей версии заявка будет безопасно отправлена компании.' },
+}
+
 function App() {
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('site-language') as Lang) || 'uk')
+  const originalText = useRef(new WeakMap<Node, string>())
+  const originalPlaceholder = useRef(new WeakMap<Element, string>())
   const [menuOpen, setMenuOpen] = useState(false)
   const [jobOpen, setJobOpen] = useState(false)
   const [quizOpen, setQuizOpen] = useState(false)
@@ -45,6 +124,33 @@ function App() {
     const timer = window.setTimeout(() => setJobOpen(true), 5500)
     return () => window.clearTimeout(timer)
   }, [])
+
+  useEffect(() => {
+    localStorage.setItem('site-language', lang)
+    document.documentElement.lang = lang
+    document.title = lang === 'uk' ? 'Raumwerk | Ремонт та інженерні системи' : lang === 'ru' ? 'Raumwerk | Ремонт и инженерные системы' : 'Raumwerk NRW | Bad, Sanierung & Haustechnik'
+    const root = document.getElementById('root')
+    if (!root) return
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let node: Node | null
+    while ((node = walker.nextNode())) {
+      if (node.parentElement?.closest('.language-switcher')) continue
+      if (!originalText.current.has(node)) originalText.current.set(node, node.nodeValue || '')
+      const original = originalText.current.get(node) || ''
+      const key = original.trim()
+      const translated = lang === 'de' ? key : translations[key]?.[lang] || key
+      node.nodeValue = original.replace(key, translated)
+    }
+    root.querySelectorAll<HTMLInputElement>('input[placeholder]').forEach(element => {
+      if (!originalPlaceholder.current.has(element)) originalPlaceholder.current.set(element, element.placeholder)
+      const original = originalPlaceholder.current.get(element) || ''
+      const placeholders: Record<string, Localized> = {
+        'Vor- und Nachname': { uk: 'Ім’я та прізвище', ru: 'Имя и фамилия' },
+        '5-stellige PLZ': { uk: '5-значний індекс', ru: '5-значный индекс' },
+      }
+      element.placeholder = lang === 'de' ? original : placeholders[original]?.[lang] || original
+    })
+  }, [lang, menuOpen, jobOpen, quizOpen, step, finished])
 
   const closeJob = () => { setJobOpen(false); sessionStorage.setItem('job-popup-seen', '1') }
   const progress = useMemo(() => ((step + 1) / (quizSteps.length + 1)) * 100, [step])
@@ -67,11 +173,13 @@ function App() {
         <a href="#ueber-uns">Über uns</a><a href="#karriere">Karriere</a><a href="#kontakt">Kontakt</a>
       </nav>
       <a className="header-call" href="tel:+490000000000"><Phone size={18}/><span>Direkt anrufen<small>Kontaktdaten folgen</small></span></a>
+      <div className="language-switcher" aria-label="Language selector">{(['uk','ru','de'] as Lang[]).map(code => <button key={code} className={lang===code?'active':''} onClick={()=>setLang(code)} lang={code}>{code==='uk'?'UA':code.toUpperCase()}</button>)}</div>
       <button className="menu-button" onClick={() => setMenuOpen(true)} aria-label="Menü öffnen"><Menu/></button>
     </header>
 
     {menuOpen && <div className="mobile-menu" role="dialog" aria-modal="true"><button className="close" onClick={()=>setMenuOpen(false)} aria-label="Menü schließen"><X/></button>
       <div className="brand inverse"><span className="brand-mark">R</span><span>RAUMWERK<small>Sanierung & Haustechnik</small></span></div>
+      <div className="language-switcher mobile-languages">{(['uk','ru','de'] as Lang[]).map(code => <button key={code} className={lang===code?'active':''} onClick={()=>setLang(code)}>{code==='uk'?'UA':code.toUpperCase()}</button>)}</div>
       <nav>{['Startseite','Leistungen','Über uns','Karriere','Kontakt'].map(x=><a key={x} onClick={()=>setMenuOpen(false)} href={x==='Startseite'?'#top':`#${x.toLowerCase().replace(' ','-').replace('ü','ue')}`}>{x}<ArrowRight/></a>)}</nav>
       <p>Persönlich. Verlässlich. Regional.</p>
     </div>}
